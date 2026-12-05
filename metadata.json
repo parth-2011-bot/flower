@@ -1,0 +1,6 @@
+{
+  "name": "Botanica Studio — 3D Floral & Bouquet Atelier",
+  "description": "Hyper-realistic interactive 3D WebGL botanical specimen viewer and custom bouquet atelier with 12 flower varieties, petal color editing, ferns, silk ribbons, paper wrappers, and 3D sticky notes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

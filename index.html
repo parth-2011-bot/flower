@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Botanica — 3D Flowers &amp; Bouquet Builder</title>
+    <meta
+      name="description"
+      content="Interactive 3D WebGL flower viewer and bouquet builder with 12 flower species, custom petal colors, ferns, ribbons, paper wrappers, and 3D sticky notes."
+    />
+    <meta property="og:title" content="Botanica — 3D Flowers &amp; Bouquet Builder" />
+    <meta
+      property="og:description"
+      content="Interactive 3D WebGL flower viewer and bouquet builder with 12 flower species, custom petal colors, ferns, ribbons, paper wrappers, and 3D sticky notes."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./css/studio.css" />
+  </head>
+  <body>
+    <div id="webgl-fallback" class="webgl-fallback" hidden>
+      <div class="fallback-card">
+        <h1>Botanica Studio</h1>
+        <p>WebGL graphics context is unavailable or temporarily paused. Please enable hardware acceleration or reload to view the 3D botanical studio.</p>
+      </div>
+    </div>
+
+    <canvas id="gl" aria-label="Interactive 3D Botanical Canvas"></canvas>
+
+    <!-- Top Studio Header (3-Zone Contract) -->
+    <header class="top-bar">
+      <a href="#top" class="brand" id="brand-home">Botanica</a>
+
+      <div class="mode-switch" role="tablist" aria-label="Studio Mode">
+        <button
+          type="button"
+          class="mode-btn active"
+          role="tab"
+          aria-selected="true"
+          data-mode="specimen"
+        >
+          Specimen
+        </button>
+        <button
+          type="button"
+          class="mode-btn"
+          role="tab"
+          aria-selected="false"
+          data-mode="bouquet"
+        >
+          Bouquet
+        </button>
+      </div>
+
+      <div class="top-actions">
+        <button type="button" class="action-btn" id="btn-pause" title="Pause / Resume Breeze (Space)">
+          Pause
+        </button>
+        <button type="button" class="action-btn" id="btn-share-link" title="Copy Shareable Bouquet Link" hidden>
+          Share Link
+        </button>
+        <button type="button" class="action-btn" id="btn-snapshot" title="Save High-Res PNG">
+          Save PNG
+        </button>
+        <button type="button" class="action-btn primary-action" id="btn-toggle-panel" aria-expanded="true" hidden>
+          Customize
+        </button>
+        <button
+          type="button"
+          class="info-btn"
+          id="btn-info"
+          aria-label="How Botanica Studio works"
+          aria-expanded="false"
+          title="How it works"
+        >
+          i
+        </button>
+      </div>
+    </header>
+
+    <!-- How It Works Modal / Popover -->
+    <div id="info-modal" class="info-modal" hidden role="dialog" aria-modal="true" aria-labelledby="info-modal-title">
+      <div class="info-card">
+        <div class="info-card-header">
+          <h2 id="info-modal-title">How It Works</h2>
+          <button type="button" class="info-close-btn" id="btn-close-info" aria-label="Close guide">×</button>
+        </div>
+        <div class="info-list">
+          <div class="info-item">
+            <h3>1. Pick &amp; Color Flowers in Specimen Mode</h3>
+            <p>Browse 12 flower species from the bottom bar. Edit any preset or custom color, then tap <strong>Add This Flower to Bouquet</strong> to add stems before switching to Bouquet mode.</p>
+          </div>
+          <div class="info-item">
+            <h3>2. Build &amp; Wrap in Bouquet Mode</h3>
+            <p>Adjust flower counts, colors, ferns, and eucalyptus. Pick <strong>Ribbon Tie</strong> for a bow, or switch to <strong>Paper Wrapper</strong> to attach a sticky note to the wrap.</p>
+          </div>
+          <div class="info-item">
+            <h3>3. View All Sides, Optimize &amp; Share</h3>
+            <p>Use the side <strong>+ / −</strong> buttons to zoom, the <strong>360° / 90°</strong> rotate buttons or drag to view from all sides, toggle <strong>Performance / Looks</strong> for your device, and send via <strong>Share Link</strong> or <strong>Save PNG</strong>.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Side Viewport Controls: Zoom (+ / -) and Rotate (All Sides) -->
+    <div class="viewport-controls" id="viewport-controls" aria-label="Camera Zoom and Rotation">
+      <button type="button" class="vc-btn" id="btn-zoom-in" title="Zoom In" aria-label="Zoom in">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      </button>
+      <button type="button" class="vc-btn" id="btn-zoom-out" title="Zoom Out" aria-label="Zoom out">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      </button>
+      <span class="vc-sep" aria-hidden="true"></span>
+      <button type="button" class="vc-btn" id="btn-auto-rotate" title="Auto-Rotate 360° (View All Sides)" aria-label="Toggle 360 degree rotation" aria-pressed="false">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3.2-6.9"/><polyline points="21 3 21 9 15 9"/></svg>
+      </button>
+      <button type="button" class="vc-btn" id="btn-rotate-step" title="Rotate 90°" aria-label="Rotate 90 degrees">
+        <span class="vc-deg">90°</span>
+      </button>
+      <button type="button" class="vc-btn" id="btn-rotate-reset" title="Reset Angle &amp; Zoom" aria-label="Reset camera angle and zoom">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+      </button>
+    </div>
+
+    <!-- Floating Specimen / Bouquet Title Caption -->
+    <div class="stage-caption" id="stage-caption" aria-live="polite">
+      <span class="caption-name" id="caption-name">Stargazer Lily</span>
+      <span class="caption-sep" aria-hidden="true">·</span>
+      <span class="caption-latin" id="caption-latin">Lilium orientalis</span>
+    </div>
+
+    <!-- Side Studio Inspector / Bouquet Builder Panel -->
+    <aside class="studio-panel" id="studio-panel" aria-label="Botanical Customization">
+      <div class="sheet-handle-bar" id="sheet-handle-bar">
+        <span class="sheet-grip" aria-hidden="true"></span>
+        <span class="sheet-handle-title" id="sheet-handle-title">Customize</span>
+        <button type="button" class="sheet-drop-btn" id="btn-sheet-drop" aria-label="Drop down customization panel">
+          Drop Down ▾
+        </button>
+      </div>
+      <div class="panel-scroll">
+        <!-- Global Render Quality Toggle: Performance vs Looks -->
+        <div class="quality-bar">
+          <span class="quality-label">Render Mode</span>
+          <div class="segmented-two quality-switch" role="radiogroup" aria-label="Render Quality">
+            <button
+              type="button"
+              class="seg-btn"
+              role="radio"
+              aria-checked="false"
+              data-quality="performance"
+              title="Faster particle count & frame rate for phones"
+            >
+              Performance
+            </button>
+            <button
+              type="button"
+              class="seg-btn active"
+              role="radio"
+              aria-checked="true"
+              data-quality="looks"
+              title="Maximum particle density & fine petal detail"
+            >
+              Looks
+            </button>
+          </div>
+        </div>
+
+        <!-- SPECIMEN MODE CONTROLS -->
+        <section id="panel-specimen" class="panel-section">
+          <div class="panel-header">
+            <h2 class="panel-title" id="spec-panel-title">Stargazer Lily</h2>
+            <p class="panel-sub" id="spec-panel-sub">Oriental Trumpet · 6 Tepals &amp; Anthers</p>
+          </div>
+
+          <div class="control-block">
+            <div class="block-label-row">
+              <span class="block-label">Color Presets</span>
+              <button type="button" class="text-link-btn" id="btn-reset-color">Reset</button>
+            </div>
+            <div class="swatch-grid" id="spec-swatches"></div>
+          </div>
+
+          <div class="control-block">
+            <span class="block-label">Custom Color</span>
+            <div class="color-inputs-row">
+              <label class="color-picker-wrap">
+                <input type="color" id="spec-primary-color" value="#d92458" />
+                <span class="color-meta">
+                  <span class="color-name">Primary Petal</span>
+                  <span class="color-hex" id="spec-primary-hex">#D92458</span>
+                </span>
+              </label>
+              <label class="color-picker-wrap">
+                <input type="color" id="spec-accent-color" value="#ffe3ec" />
+                <span class="color-meta">
+                  <span class="color-name">Rim / Accent</span>
+                  <span class="color-hex" id="spec-accent-hex">#FFE3EC</span>
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <div class="control-block">
+            <span class="block-label">Motion &amp; Light</span>
+            <div class="slider-row">
+              <label for="rng-breeze">Breeze</label>
+              <input type="range" id="rng-breeze" min="0" max="2" step="0.05" value="1" />
+              <span class="slider-val" id="val-breeze">1.0x</span>
+            </div>
+            <div class="slider-row">
+              <label for="rng-bloom-size">Brightness</label>
+              <input type="range" id="rng-bloom-size" min="0.7" max="1.6" step="0.05" value="1.05" />
+              <span class="slider-val" id="val-bloom-size">1.05</span>
+            </div>
+          </div>
+
+          <div class="panel-cta-stack">
+            <button type="button" class="btn-solid-full" id="btn-add-to-bouquet">
+              Add This Flower to Bouquet
+            </button>
+            <button type="button" class="btn-secondary-full" id="btn-go-to-bouquet">
+              Open Bouquet (<span id="specimen-bouquet-count">9</span>)
+            </button>
+          </div>
+        </section>
+
+        <!-- BOUQUET MODE CONTROLS -->
+        <section id="panel-bouquet" class="panel-section" hidden>
+          <div class="panel-header">
+            <h2 class="panel-title">Custom Bouquet</h2>
+            <p class="panel-sub" id="bouquet-summary">9 Flowers · 4 Ferns · Ribbon Tie</p>
+          </div>
+
+          <!-- Presets -->
+          <div class="control-block">
+            <span class="block-label">Presets</span>
+            <div class="preset-grid" id="bouquet-presets">
+              <button type="button" class="preset-btn active" data-preset="signature">Mixed Garden</button>
+              <button type="button" class="preset-btn" data-preset="romantic">Peony &amp; Rose</button>
+              <button type="button" class="preset-btn" data-preset="woodland">Orchid &amp; Fern</button>
+              <button type="button" class="preset-btn" data-preset="sunrise">Sunflower &amp; Tulip</button>
+            </div>
+          </div>
+
+          <!-- Flower Stems & Individual Colors -->
+          <div class="control-block">
+            <div class="block-label-row">
+              <span class="block-label">Flowers &amp; Colors</span>
+              <button type="button" class="text-link-btn" id="btn-clear-bouquet">Minimal</button>
+            </div>
+            <div class="stem-list" id="bouquet-flower-list"></div>
+          </div>
+
+          <!-- Ferns & Greenery -->
+          <div class="control-block">
+            <span class="block-label">Ferns &amp; Foliage</span>
+            <div class="greenery-list" id="bouquet-greenery-list"></div>
+          </div>
+
+          <!-- Wrapping Choice: Ribbon vs Wrapper -->
+          <div class="control-block">
+            <span class="block-label">Wrap &amp; Tie</span>
+            <div class="segmented-two" role="radiogroup" aria-label="Bouquet Wrapping Style">
+              <button
+                type="button"
+                class="seg-btn active"
+                role="radio"
+                aria-checked="true"
+                data-wrap-mode="ribbon"
+              >
+                Ribbon Tie
+              </button>
+              <button
+                type="button"
+                class="seg-btn"
+                role="radio"
+                aria-checked="false"
+                data-wrap-mode="wrapper"
+              >
+                Paper Wrapper
+              </button>
+            </div>
+
+            <!-- Ribbon Options (Visible ONLY when Ribbon Tie is selected) -->
+            <div id="ribbon-options" class="sub-options">
+              <span class="sub-label">Ribbon Color</span>
+              <div class="swatch-row-compact" id="ribbon-swatches"></div>
+              <label class="color-picker-inline">
+                <input type="color" id="ribbon-custom-color" value="#9e1b3b" />
+                <span>Custom Ribbon Color</span>
+              </label>
+            </div>
+
+            <!-- Wrapper & Sticky Note Options (Visible ONLY when Paper Wrapper is selected) -->
+            <div id="wrapper-options" class="sub-options" hidden>
+              <span class="sub-label">Wrapper Paper</span>
+              <div class="swatch-row-compact" id="wrapper-swatches"></div>
+              <label class="color-picker-inline">
+                <input type="color" id="wrapper-custom-color" value="#b8946c" />
+                <span>Custom Paper Tint</span>
+              </label>
+
+              <div class="sticky-note-editor">
+                <div class="block-label-row">
+                  <span class="sub-label">Sticky Note on Wrapper</span>
+                </div>
+                <textarea
+                  id="sticky-note-text"
+                  rows="3"
+                  maxlength="120"
+                  placeholder="Type your message here..."
+                ></textarea>
+                <div class="sticky-note-meta">
+                  <div class="swatch-row-compact" id="note-swatches" aria-label="Sticky Note Color"></div>
+                  <span class="char-hint" id="note-char-count">0/120</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Share & Export Actions inside Panel -->
+          <div class="panel-share-row">
+            <button type="button" class="btn-outline-half" id="btn-panel-share">Copy Share Link</button>
+            <button type="button" class="btn-outline-half" id="btn-panel-png">Save PNG</button>
+          </div>
+        </section>
+      </div>
+    </aside>
+
+    <!-- Unified Bottom Bar in Specimen Mode (Scrollable Species + Compact Mobile Actions) -->
+    <div class="specimen-dock" id="specimen-dock">
+      <nav class="species-bar" id="species-bar" aria-label="Flower Species Selector"></nav>
+      <div class="mobile-specimen-actions" id="mobile-specimen-bar">
+        <label class="mobile-color-trigger" title="Edit Flower Color">
+          <input type="color" id="mobile-primary-color" value="#d92458" />
+        </label>
+        <button type="button" class="mobile-add-btn" id="mobile-btn-add" title="Add This Flower to Bouquet">
+          + Add
+        </button>
+        <button type="button" class="mobile-icon-btn" id="mobile-btn-customize-spec" title="Flower Options" aria-label="Open flower options">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="9" cy="7" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="17" r="2" fill="currentColor"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Compact Mobile Dock in Bouquet Mode (visible when sheet is dropped down) -->
+    <div class="mobile-bouquet-bar is-hidden" id="mobile-bouquet-bar">
+      <button type="button" class="mobile-add-btn" id="mobile-btn-open-bouquet">
+        Customize ▴
+      </button>
+      <button type="button" class="mobile-ghost-btn" id="mobile-btn-share">
+        Share Link
+      </button>
+      <button type="button" class="mobile-ghost-btn" id="mobile-btn-png">
+        Save PNG
+      </button>
+    </div>
+
+    <div class="interaction-hint" id="interaction-hint">
+      Drag to orbit · Scroll or pinch to zoom · Space to pause
+    </div>
+
+    <script type="module" src="./js/app.js"></script>
+  </body>
+</html>
