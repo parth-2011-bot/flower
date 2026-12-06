@@ -216,6 +216,66 @@ export const SPECIES_CATALOG = [
       { name: 'Pale Blue', primary: '#bfd9f7', accent: '#f2f7ff' },
       { name: 'Warm Cream', primary: '#f0dec4', accent: '#fff8eb' }
     ]
+  },
+  {
+    id: 'calla',
+    name: 'Calla Lily',
+    latin: 'Zantedeschia aethiopica',
+    subtitle: 'Spiral Trumpet Spathe · Golden Spadix',
+    role: 'focal',
+    defaultPrimary: '#f3efe6',
+    defaultAccent: '#f5c438',
+    cultivars: [
+      { name: 'Ivory White', primary: '#f3efe6', accent: '#f5c438' },
+      { name: 'Deep Plum', primary: '#5e143d', accent: '#e39ec5' },
+      { name: 'Mango Orange', primary: '#e86f2c', accent: '#ffd573' },
+      { name: 'Blush Rose', primary: '#df859e', accent: '#fff0f4' }
+    ]
+  },
+  {
+    id: 'lotus',
+    name: 'Lotus',
+    latin: 'Nelumbo nucifera',
+    subtitle: 'Layered Cupped Petals · Seed Pod',
+    role: 'focal',
+    defaultPrimary: '#f29eb8',
+    defaultAccent: '#fff3f7',
+    cultivars: [
+      { name: 'Rose Pink', primary: '#f29eb8', accent: '#fff3f7' },
+      { name: 'Pure White', primary: '#f5f3ed', accent: '#ffffff' },
+      { name: 'Soft Coral', primary: '#eb7a6e', accent: '#ffe5d9' },
+      { name: 'Pale Lavender', primary: '#b59ee6', accent: '#f4f0ff' }
+    ]
+  },
+  {
+    id: 'bluebell',
+    name: 'Bluebell',
+    latin: 'Hyacinthoides non-scripta',
+    subtitle: 'Arching Stem · Bell Florets',
+    role: 'accent',
+    defaultPrimary: '#4f72e8',
+    defaultAccent: '#dce5ff',
+    cultivars: [
+      { name: 'Cobalt Blue', primary: '#4f72e8', accent: '#dce5ff' },
+      { name: 'Periwinkle', primary: '#7d8bf2', accent: '#eef0ff' },
+      { name: 'Soft Pink', primary: '#e089b0', accent: '#ffe6f1' },
+      { name: 'White Bell', primary: '#eef2f7', accent: '#ffffff' }
+    ]
+  },
+  {
+    id: 'iris',
+    name: 'Iris',
+    latin: 'Iris germanica',
+    subtitle: 'Standard Dome · Bearded Falls',
+    role: 'focal',
+    defaultPrimary: '#6344c4',
+    defaultAccent: '#f2c144',
+    cultivars: [
+      { name: 'Violet & Gold', primary: '#6344c4', accent: '#f2c144' },
+      { name: 'Sky Blue', primary: '#6da2eb', accent: '#fff0a8' },
+      { name: 'Burgundy', primary: '#781b3e', accent: '#f0b85b' },
+      { name: 'Cream & Peach', primary: '#efe6d8', accent: '#eb8d65' }
+    ]
   }
 ];
 
@@ -242,6 +302,29 @@ export const NOTE_PALETTES = [
   { name: 'Pink Note', hex: '#f7cad6', ink: '#331c24' },
   { name: 'Green Note', hex: '#d3e4cc', ink: '#1d2b20' }
 ];
+
+export const BG_SOLIDS = [
+  { name: 'Pure Black', hex: '#000000' },
+  { name: 'Deep Navy', hex: '#0b1220' },
+  { name: 'Dark Forest', hex: '#0b1812' },
+  { name: 'Warm Charcoal', hex: '#1b1918' },
+  { name: 'Deep Plum', hex: '#1e101c' },
+  { name: 'Warm Cream', hex: '#ede4d5' },
+  { name: 'Pale Sage', hex: '#dfe8de' }
+];
+
+export const BG_GRADIENTS = [
+  { name: 'Night Blue', a: '#04060c', b: '#16223b' },
+  { name: 'Dusk Plum', a: '#120912', b: '#331c28' },
+  { name: 'Forest Moss', a: '#06110c', b: '#183326' },
+  { name: 'Warm Linen', a: '#f5efe4', b: '#dfd2c0' },
+  { name: 'Soft Blush', a: '#f4e0e6', b: '#dae4f0' }
+];
+
+export function hexLuminance(hex) {
+  const [r, g, b] = hexToRgb01(hex);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
 
 export function getSpeciesMeta(id) {
   return SPECIES_CATALOG.find((s) => s.id === id) || SPECIES_CATALOG[0];

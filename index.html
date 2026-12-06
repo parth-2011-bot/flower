@@ -6,12 +6,12 @@
     <title>Botanica — 3D Flowers &amp; Bouquet Builder</title>
     <meta
       name="description"
-      content="Interactive 3D WebGL flower viewer and bouquet builder with 12 flower species, custom petal colors, ferns, ribbons, paper wrappers, and 3D sticky notes."
+      content="Interactive 3D WebGL flower viewer and bouquet builder with 16 flower species, custom petal colors, ferns, ribbons, paper wrappers, and 3D sticky notes."
     />
     <meta property="og:title" content="Botanica — 3D Flowers &amp; Bouquet Builder" />
     <meta
       property="og:description"
-      content="Interactive 3D WebGL flower viewer and bouquet builder with 12 flower species, custom petal colors, ferns, ribbons, paper wrappers, and 3D sticky notes."
+      content="Interactive 3D WebGL flower viewer and bouquet builder with 16 flower species, custom petal colors, ferns, ribbons, paper wrappers, and 3D sticky notes."
     />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -68,14 +68,14 @@
         <button type="button" class="action-btn" id="btn-snapshot" title="Save High-Res PNG">
           Save PNG
         </button>
-        <button type="button" class="action-btn primary-action" id="btn-toggle-panel" aria-expanded="true" hidden>
+        <button type="button" class="action-btn" id="btn-toggle-panel" aria-expanded="true" hidden>
           Customize
         </button>
         <button
           type="button"
           class="info-btn"
           id="btn-info"
-          aria-label="How Botanica Studio works"
+          aria-label="How Botanica works"
           aria-expanded="false"
           title="How it works"
         >
@@ -94,15 +94,15 @@
         <div class="info-list">
           <div class="info-item">
             <h3>1. Pick &amp; Color Flowers in Specimen Mode</h3>
-            <p>Browse 12 flower species from the bottom bar. Edit any preset or custom color, then tap <strong>Add This Flower to Bouquet</strong> to add stems before switching to Bouquet mode.</p>
+            <p>Browse 16 flower species from the bottom bar. Edit any preset or custom color, then tap <strong>Add This Flower to Bouquet</strong> before switching to Bouquet mode.</p>
           </div>
           <div class="info-item">
-            <h3>2. Build &amp; Wrap in Bouquet Mode</h3>
-            <p>Adjust flower counts, colors, ferns, and eucalyptus. Pick <strong>Ribbon Tie</strong> for a bow, or switch to <strong>Paper Wrapper</strong> to attach a sticky note to the wrap.</p>
+            <h3>2. Build, Wrap &amp; Set Background</h3>
+            <p>Adjust flower counts, colors, ferns, ribbon or paper wrapper with a sticky note, and pick a solid or gradient background inside the Bouquet menu.</p>
           </div>
           <div class="info-item">
-            <h3>3. View All Sides, Optimize &amp; Share</h3>
-            <p>Use the side <strong>+ / −</strong> buttons to zoom, the <strong>360° / 90°</strong> rotate buttons or drag to view from all sides, toggle <strong>Performance / Looks</strong> for your device, and send via <strong>Share Link</strong> or <strong>Save PNG</strong>.</p>
+            <h3>3. View All Sides &amp; Share Link</h3>
+            <p>Use the side <strong>+ / −</strong> buttons to zoom and the <strong>360° / 90°</strong> rotate buttons or drag to view from all sides. Anyone opening your <strong>Share Link</strong> sees only the bouquet, background, and zoom/rotation controls.</p>
           </div>
         </div>
       </div>
@@ -325,10 +325,58 @@
             </div>
           </div>
 
+          <!-- Background Customization -->
+          <div class="control-block">
+            <span class="block-label">Background</span>
+            <div class="segmented-three" role="radiogroup" aria-label="Background Style">
+              <button type="button" class="seg-btn active" role="radio" aria-checked="true" data-bg-mode="default">
+                Default
+              </button>
+              <button type="button" class="seg-btn" role="radio" aria-checked="false" data-bg-mode="solid">
+                Solid
+              </button>
+              <button type="button" class="seg-btn" role="radio" aria-checked="false" data-bg-mode="gradient">
+                Gradient
+              </button>
+            </div>
+
+            <div id="bg-solid-options" class="sub-options" hidden>
+              <span class="sub-label">Solid Color</span>
+              <div class="swatch-row-compact" id="bg-solid-swatches"></div>
+              <label class="color-picker-inline">
+                <input type="color" id="bg-solid-custom" value="#0b1220" />
+                <span>Custom Background Color</span>
+              </label>
+            </div>
+
+            <div id="bg-gradient-options" class="sub-options" hidden>
+              <span class="sub-label">Gradient Presets</span>
+              <div class="swatch-row-compact" id="bg-grad-swatches"></div>
+              <div class="color-inputs-row">
+                <label class="color-picker-wrap">
+                  <input type="color" id="bg-grad-a" value="#04060c" />
+                  <span class="color-meta">
+                    <span class="color-name">Top</span>
+                    <span class="color-hex" id="bg-grad-a-hex">#04060C</span>
+                  </span>
+                </label>
+                <label class="color-picker-wrap">
+                  <input type="color" id="bg-grad-b" value="#16223b" />
+                  <span class="color-meta">
+                    <span class="color-name">Bottom</span>
+                    <span class="color-hex" id="bg-grad-b-hex">#16223B</span>
+                  </span>
+                </label>
+              </div>
+            </div>
+          </div>
+
           <!-- Share & Export Actions inside Panel -->
-          <div class="panel-share-row">
-            <button type="button" class="btn-outline-half" id="btn-panel-share">Copy Share Link</button>
-            <button type="button" class="btn-outline-half" id="btn-panel-png">Save PNG</button>
+          <div class="panel-cta-stack">
+            <div class="panel-share-row">
+              <button type="button" class="btn-solid-half" id="btn-panel-share">Copy Share Link</button>
+              <button type="button" class="btn-outline-half" id="btn-panel-png">Save PNG</button>
+            </div>
           </div>
         </section>
       </div>
@@ -352,10 +400,10 @@
 
     <!-- Compact Mobile Dock in Bouquet Mode (visible when sheet is dropped down) -->
     <div class="mobile-bouquet-bar is-hidden" id="mobile-bouquet-bar">
-      <button type="button" class="mobile-add-btn" id="mobile-btn-open-bouquet">
+      <button type="button" class="mobile-ghost-btn" id="mobile-btn-open-bouquet">
         Customize ▴
       </button>
-      <button type="button" class="mobile-ghost-btn" id="mobile-btn-share">
+      <button type="button" class="mobile-add-btn" id="mobile-btn-share">
         Share Link
       </button>
       <button type="button" class="mobile-ghost-btn" id="mobile-btn-png">

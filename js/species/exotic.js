@@ -8,9 +8,9 @@
 
 import {
   TAU, rand, rnd, smooth, mix3, norm, cross, LIGHT,
-  PTS, HAIR, surfSamples, put, frame, petalSurface
+  PTS, HAIR, FIL, surfSamples, put, frame, petalSurface
 } from '../math.js';
-import { deriveFloralPalette } from '../colors.js';
+import { deriveFloralPalette, hexToRgb01 } from '../colors.js';
 import { addStem, addLeaf, addConnections } from './foliage.js';
 
 // ============================================================================
@@ -639,3 +639,430 @@ export function buildBabysBreathScene(colorCfg) {
   addBabysBreathCloud(root, [0.68, 0.16, 0.10], 0.76, { sprigs: 30, ...colorCfg });
   addConnections(4200, [0.98, 0.98, 1.0]);
 }
+
+// ============================================================================
+// 13. CALLA LILY (ZANTEDESCHIA AETHIOPICA)
+// ============================================================================
+export function addCallaLily(center, axis, L, opts = {}) {
+  const pal = deriveFloralPalette(opts.primary || '#f3efe6', opts.accent || '#f5c438');
+  const spadixCol = opts.accent ? hexToRgb01(opts.accent) : [0.96, 0.77, 0.22];
+  const fr = frame(center, axis);
+  const detail = opts.detail ?? 1.0;
+  const azOff = rnd(-0.32, 0.32);
+
+  // Dense seamless spiral funnel spathe (zero wasted samples or edge gaps)
+  const uSteps = Math.round(135 * Math.sqrt(detail));
+  const tSteps = Math.round(230 * Math.sqrt(detail));
+  for (let ui = 0; ui < uSteps; ui++) {
+    for (let ti = 0; ti < tSteps; ti++) {
+      const uNorm = (ui + rand()) / uSteps;
+      const t = (ti + rand()) / tSteps;
+      const th = azOff - 0.65 + t * (TAU + 0.95);
+      const spiralR = 0.035 * t;
+      const backPeak = Math.pow(0.5 + 0.5 * Math.cos(th - azOff - Math.PI * 0.5), 1.55);
+      const lipCurve = 0.80 + 0.50 * backPeak;
+
+      const flare = 0.032 + 0.34 * Math.pow(uNorm, 1.48) + spiralR;
+      const curlBack = smooth(0.70, 1.0, uNorm) * (0.14 + 0.20 * backPeak);
+      const rad = L * (flare + curlBack);
+      const z = L * (0.02 + 0.86 * uNorm * lipCurve * 0.82 + 0.16 * backPeak * smooth(0.52, 1.0, uNorm));
+
+      const tipBend = backPeak * smooth(0.72, 1.0, uNorm) * 0.26 * L;
+      const lx = Math.cos(th) * rad + Math.cos(th) * tipBend;
+      const ly = Math.sin(th) * rad + Math.sin(th) * tipBend;
+      const P = fr.pt([lx, ly, z]);
+      let n = fr.dir(norm([Math.cos(th), Math.sin(th), -0.30 + 0.45 * uNorm]));
+      if (n[2] < 0) n = [-n[0], -n[1], -n[2]];
+
+      const vein = 0.5 + 0.5 * Math.sin(th * 28.0);
+      let c = mix3(mix3(pal.heart, [0.32, 0.50, 0.16], 0.44), pal.main, smooth(0.05, 0.42, uNorm));
+      c = mix3(c, pal.mid, vein * 0.14);
+      if (uNorm > 0.88) c = mix3(c, pal.rim, (uNorm - 0.88) / 0.12 * 0.35);
+      const diff = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
+      const sh = (0.48 + 0.68 * diff) * (0.90 + 0.16 * rand());
+      put(PTS, P, [Math.min(1, c[0] * sh), Math.min(1, c[1] * sh), Math.min(1, c[2] * sh)], n, rand(), 0.55);
+      if ((ui * tSteps + ti) % 42 === 0) surfSamples.push(P);
+    }
+  }
+
+  // Dense golden spadix spike
+  const nSpadix = Math.round(2000 * detail);
+  for (let i = 0; i < nSpadix; i++) {
+    const u = rand();
+    const th = rnd(0, TAU);
+    const r = L * (0.048 - 0.025 * Math.pow(u, 1.3)) * (0.85 + 0.18 * rand());
+    const z = L * (0.12 + 0.62 * u);
+    const P = fr.pt([Math.cos(th) * r, Math.sin(th) * r, z]);
+    const n = fr.dir(norm([Math.cos(th), Math.sin(th), 0.3]));
+    const c = mix3(spadixCol, [1.0, 0.92, 0.48], rand() * 0.45);
+    put(PTS, P, c, n, rand(), 0.90);
+  }
+}
+
+export function buildCallaScene(colorCfg) {
+  const root = [0.02, -2.55, -0.22];
+  const blooms = [
+    { c: [-0.06, 0.42, 0.28], a: [-0.08, 0.44, 0.89], L: 1.28 },
+    { c: [-0.66, -0.04, 0.18], a: [-0.40, 0.48, 0.78], L: 1.06 },
+    { c: [0.64, 0.06, 0.14], a: [0.38, 0.46, 0.80], L: 1.08 },
+    { c: [0.14, 0.86, -0.06], a: [0.12, 0.56, 0.82], L: 0.92 }
+  ];
+  for (const b of blooms) {
+    addStem(b.c, [b.c[0] * 0.4, -1.0, 0.02], root, 0.029, 2600, [0.14, 0.32, 0.14], [0.34, 0.56, 0.28]);
+    addCallaLily(b.c, b.a, b.L, colorCfg);
+  }
+  addLeaf([-0.34, -1.22, 0.06], [-0.44, 0.50, 0.74], 0.25, 1.15, 0.44, [0.07, 0.24, 0.08], [0.22, 0.48, 0.16], 3600);
+  addLeaf([0.36, -1.30, 0.04], [0.46, 0.48, 0.75], -0.28, 1.08, 0.42, [0.07, 0.24, 0.08], [0.22, 0.48, 0.16], 3400);
+  addConnections(4200, [0.98, 0.96, 0.90]);
+}
+
+// ============================================================================
+// 14. LOTUS (NELUMBO NUCIFERA)
+// ============================================================================
+export function addLotus(center, axis, L, opts = {}) {
+  const pal = deriveFloralPalette(opts.primary || '#f29eb8', opts.accent || '#fff3f7');
+  const fr = frame(center, axis);
+  const detail = opts.detail ?? 1.0;
+  const baseAz = rnd(0, TAU);
+
+  // Sculpted inverted conical seedpod receptacle
+  const nPod = Math.round(2200 * detail);
+  for (let i = 0; i < nPod; i++) {
+    const isTop = rand() < 0.50;
+    const th = rnd(0, TAU);
+    if (isTop) {
+      const r = L * 0.16 * Math.sqrt(rand());
+      const pit = Math.abs(Math.sin(r * 45.0) * Math.cos(th * 6.0));
+      const z = L * (0.24 - 0.028 * smooth(0.6, 1.0, pit));
+      const P = fr.pt([Math.cos(th) * r, Math.sin(th) * r, z]);
+      const c = pit > 0.72 ? [0.22, 0.18, 0.08] : [0.78, 0.76, 0.26];
+      put(PTS, P, c, fr.dir([0, 0, 1]), rand(), 0.78);
+    } else {
+      const u = rand();
+      const r = L * (0.04 + 0.12 * u);
+      const z = L * (0.04 + 0.20 * u);
+      const P = fr.pt([Math.cos(th) * r, Math.sin(th) * r, z]);
+      const c = mix3([0.36, 0.48, 0.18], [0.82, 0.78, 0.28], u);
+      put(PTS, P, c, fr.dir(norm([Math.cos(th), Math.sin(th), -0.4])), rand(), 0.72);
+    }
+  }
+
+  // Dense golden stamen collar surrounding the seedpod with crisp FIL filaments
+  const nStam = Math.round(86 * detail);
+  for (let s = 0; s < nStam; s++) {
+    const az = (s * TAU) / nStam + rnd(-0.03, 0.03);
+    const r0 = 0.15 * L;
+    const r1 = rnd(0.22, 0.27) * L;
+    const z0 = 0.13 * L;
+    const z1 = rnd(0.32, 0.40) * L;
+    const baseP = fr.pt([Math.cos(az) * r0, Math.sin(az) * r0, z0]);
+    const tipP = fr.pt([Math.cos(az) * r1, Math.sin(az) * r1, z1]);
+    put(FIL, baseP, [0.92, 0.80, 0.34], [0, 0, 0], rand(), 0);
+    put(FIL, tipP, [0.99, 0.88, 0.28], [0, 0, 0], rand(), 1);
+    for (let k = 0; k < 6; k++) {
+      const t = k / 5;
+      const p = mix3(baseP, tipP, t);
+      put(PTS, p, mix3([0.92, 0.80, 0.34], [0.99, 0.88, 0.28], t), fr.dir([0, 0, 1]), rand(), 0.82);
+    }
+    put(PTS, tipP, [0.99, 0.85, 0.24], fr.dir([0, 0, 1]), rand(), 0.92);
+  }
+
+  // 3 tightly overlapping whorls of broad boat-shaped lotus petals (zero gaps!)
+  const layers = [
+    { count: 9, phi0: 0.38, a1: 0.24, a2: -0.22, r0: 0.11, Lmul: 0.78, Wmul: 0.56, nPts: 2900 },
+    { count: 10, phi0: 0.74, a1: 0.32, a2: 0.04, r0: 0.14, Lmul: 0.94, Wmul: 0.62, nPts: 3400 },
+    { count: 11, phi0: 1.08, a1: 0.28, a2: 0.28, r0: 0.17, Lmul: 0.98, Wmul: 0.64, nPts: 3600 }
+  ];
+
+  layers.forEach((ly, li) => {
+    for (let k = 0; k < ly.count; k++) {
+      const az = baseAz + (k * TAU) / ly.count + li * 0.29 + rnd(-0.03, 0.03);
+      const pL = L * ly.Lmul;
+      const S = petalSurface({
+        L: pL,
+        W: L * ly.Wmul,
+        az,
+        r0: ly.r0,
+        wp1: 0.52,
+        wp2: 0.56,
+        phi0: ly.phi0 + rnd(-0.05, 0.05),
+        a1: ly.a1,
+        a2: ly.a2,
+        tw: rnd(-0.06, 0.06),
+        bend: 0,
+        k: 0.30,
+        ruf: 0.025,
+        fr: 10,
+        ph: 0,
+        keel: 0.04
+      });
+
+      const nPts = Math.round(ly.nPts * detail);
+      for (let i = 0; i < nPts; i++) {
+        const u = Math.pow(rand(), 0.84);
+        const v = rnd(-1, 1);
+        const P = S.pos(u, v);
+        const e = 0.004;
+        const Pu = S.pos(u + e, v);
+        const Pv = S.pos(u, v + e);
+        let nl = norm(cross([Pu[0] - P[0], Pu[1] - P[1], Pu[2] - P[2]], [Pv[0] - P[0], Pv[1] - P[1], Pv[2] - P[2]]));
+        const ni = S.inner(u);
+        if (nl[0] * ni[0] + nl[1] * ni[1] + nl[2] * ni[2] < 0) nl = [-nl[0], -nl[1], -nl[2]];
+        let n = fr.dir(nl);
+        const W = fr.pt(P);
+        if (n[2] < 0) n = [-n[0], -n[1], -n[2]];
+
+        const veins = 0.5 + 0.5 * Math.sin(v * 20.0);
+        let c = mix3([0.97, 0.94, 0.82], pal.main, smooth(0.10, 0.62, u));
+        c = mix3(c, pal.mid, veins * 0.24);
+        c = mix3(c, pal.rim, smooth(0.68, 1.0, u) * 0.72);
+        const diff = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
+        const sh = (0.45 + 0.72 * diff) * (0.88 + 0.22 * rand());
+        put(PTS, W, [Math.min(1, c[0] * sh), Math.min(1, c[1] * sh), Math.min(1, c[2] * sh)], n, rand(), 0.45);
+        if (i % 30 === 0) surfSamples.push(W);
+      }
+    }
+  });
+}
+
+export function buildLotusScene(colorCfg) {
+  const root = [0.02, -2.55, -0.22];
+  const blooms = [
+    { c: [-0.04, 0.34, 0.28], a: [-0.04, 0.38, 0.92], L: 1.08 },
+    { c: [-0.70, -0.06, 0.14], a: [-0.42, 0.42, 0.80], L: 0.84 },
+    { c: [0.68, -0.10, 0.12], a: [0.40, 0.40, 0.82], L: 0.82 }
+  ];
+  for (const b of blooms) {
+    addStem(b.c, [b.c[0] * 0.4, -1.0, 0.04], root, 0.028, 2500, [0.14, 0.28, 0.12], [0.34, 0.50, 0.22]);
+    addLotus(b.c, b.a, b.L, colorCfg);
+  }
+  addLeaf([0.46, -1.02, 0.02], [0.35, 0.72, 0.59], -0.4, 1.02, 0.66, [0.09, 0.26, 0.09], [0.24, 0.46, 0.16], 3400);
+  addLeaf([-0.44, -1.08, -0.02], [-0.35, 0.72, 0.59], 0.4, 0.96, 0.62, [0.09, 0.26, 0.09], [0.24, 0.46, 0.16], 3200);
+  addConnections(4200, [1.0, 0.92, 0.96]);
+}
+
+// ============================================================================
+// 15. BLUEBELL (HYACINTHOIDES NON-SCRIPTA)
+// ============================================================================
+export function addBluebellSpray(base, tip, ctrl, L = 1.0, opts = {}) {
+  const pal = deriveFloralPalette(opts.primary || '#4f72e8', opts.accent || '#dce5ff');
+  const detail = opts.detail ?? 1.0;
+  const nBells = opts.bells || 12;
+
+  const evalScape = (t) => [
+    (1 - t) * (1 - t) * base[0] + 2 * (1 - t) * t * ctrl[0] + t * t * tip[0],
+    (1 - t) * (1 - t) * base[1] + 2 * (1 - t) * t * ctrl[1] + t * t * tip[1],
+    (1 - t) * (1 - t) * base[2] + 2 * (1 - t) * t * ctrl[2] + t * t * tip[2]
+  ];
+
+  addStem(tip, ctrl, base, 0.017, Math.round(2000 * detail), [0.12, 0.28, 0.10], [0.28, 0.48, 0.20]);
+
+  for (let b = 0; b < nBells; b++) {
+    const t = 0.26 + (b / Math.max(1, nBells - 1)) * 0.70;
+    const attach = evalScape(t);
+    const s = 1 - (t - 0.26) * 0.42;
+    const bellL = 0.28 * L * s;
+    const sway = Math.sin(b * 1.65) * 0.11;
+    const pedEnd = [attach[0] + (0.10 + sway * 0.4) * s, attach[1] - 0.05 * s, attach[2] + 0.11 + sway * 0.5];
+    addStem(pedEnd, [(attach[0] + pedEnd[0]) * 0.5, attach[1] + 0.04, pedEnd[2]], attach, 0.006, Math.round(240 * detail), [0.16, 0.34, 0.16], [0.30, 0.52, 0.26]);
+
+    // Delicate hanging tubular-campanulate bell with 6 recurved lobes & calyx
+    const axis = norm([0.18 + sway * 0.5, -0.92, 0.34 + sway * 0.3]);
+    const fr = frame(pedEnd, axis);
+    const nPts = Math.round(1650 * detail);
+    for (let i = 0; i < nPts; i++) {
+      const u = Math.pow(rand(), 0.82);
+      const th = rnd(0, TAU);
+      const lobe = smooth(0.58, 1.0, u) * 0.5 * (1.0 + Math.cos(6.0 * th));
+      const r = bellL * (0.14 + 0.24 * Math.pow(u, 0.85) + 0.20 * lobe);
+      const z = bellL * (u - 0.16 * smooth(0.72, 1.0, u) * lobe);
+      const P = fr.pt([Math.cos(th) * r, Math.sin(th) * r, z]);
+      const n = fr.dir(norm([Math.cos(th), Math.sin(th), 0.25]));
+
+      let c = mix3(pal.heart, pal.main, smooth(0.08, 0.62, u));
+      c = mix3(c, pal.rim, smooth(0.68, 1.0, u) * 0.70);
+      if (u < 0.09) c = mix3([0.16, 0.38, 0.16], c, u / 0.09);
+      const diff = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
+      const sh = (0.48 + 0.72 * diff) * (0.88 + 0.24 * rand());
+      put(PTS, P, [Math.min(1, c[0] * sh), Math.min(1, c[1] * sh), Math.min(1, c[2] * sh)], n, rand(), 0.48);
+      if (i % 24 === 0) surfSamples.push(P);
+    }
+
+    // Inner cream anthers peeking inside each bell mouth
+    for (let a = 0; a < 6; a++) {
+      const ath = (a * TAU) / 6;
+      const ar = bellL * 0.12;
+      const ap = fr.pt([Math.cos(ath) * ar, Math.sin(ath) * ar, bellL * 0.76]);
+      put(PTS, ap, [0.98, 0.96, 0.84], fr.dir([0, 0, 1]), rand(), 0.85);
+    }
+  }
+}
+
+export function buildBluebellScene(colorCfg) {
+  const root = [0.02, -2.55, -0.18];
+  addBluebellSpray(root, [0.46, 1.24, 0.20], [-0.14, 0.26, 0.08], 1.16, { bells: 12, ...colorCfg });
+  addBluebellSpray(root, [-0.56, 0.96, 0.24], [-0.32, -0.18, 0.12], 1.04, { bells: 10, ...colorCfg });
+  addBluebellSpray(root, [0.02, 0.72, 0.34], [-0.08, -0.45, 0.18], 0.96, { bells: 9, ...colorCfg });
+  addLeaf([-0.14, -1.65, 0.0], [-0.52, 0.65, 0.55], 0.2, 1.25, 0.17, [0.08, 0.26, 0.08], [0.22, 0.46, 0.16], 2800);
+  addLeaf([0.16, -1.62, 0.02], [0.55, 0.62, 0.55], -0.2, 1.15, 0.16, [0.08, 0.26, 0.08], [0.22, 0.46, 0.16], 2800);
+  addConnections(3800, [0.90, 0.94, 1.0]);
+}
+
+// ============================================================================
+// 16. BEARDED IRIS (IRIS GERMANICA)
+// ============================================================================
+export function addIris(center, axis, L, opts = {}) {
+  const pal = deriveFloralPalette(opts.primary || '#6344c4', opts.accent || '#f2c144');
+  const fr = frame(center, axis);
+  const detail = opts.detail ?? 1.0;
+  const baseAz = rnd(0, TAU);
+
+  // 3 Upright broad overlapping "standard" dome petals
+  for (let k = 0; k < 3; k++) {
+    const az = baseAz + (k * TAU) / 3;
+    const S = petalSurface({
+      L: L * 0.88,
+      W: L * 0.58,
+      az,
+      r0: 0.05,
+      wp1: 0.56,
+      wp2: 0.46,
+      phi0: 0.44,
+      a1: -0.16,
+      a2: -0.30,
+      tw: rnd(-0.14, 0.14),
+      bend: 0.04,
+      k: 0.34,
+      ruf: 0.14,
+      fr: 14,
+      ph: rnd(0, TAU),
+      keel: 0.04
+    });
+    const nPts = Math.round(3800 * detail);
+    for (let i = 0; i < nPts; i++) {
+      const u = Math.pow(rand(), 0.85);
+      const v = rnd(-1, 1);
+      const P = S.pos(u, v);
+      const e = 0.004;
+      const Pu = S.pos(u + e, v);
+      const Pv = S.pos(u, v + e);
+      let nl = norm(cross([Pu[0] - P[0], Pu[1] - P[1], Pu[2] - P[2]], [Pv[0] - P[0], Pv[1] - P[1], Pv[2] - P[2]]));
+      let n = fr.dir(nl);
+      if (n[2] < 0) n = [-n[0], -n[1], -n[2]];
+      const W = fr.pt(P);
+      let c = mix3(pal.mid, pal.main, smooth(0.15, 0.75, u));
+      c = mix3(c, [1, 1, 1], smooth(0.80, 1.0, u) * 0.18);
+      const diff = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
+      const sh = (0.46 + 0.72 * diff) * (0.86 + 0.25 * rand());
+      put(PTS, W, [Math.min(1, c[0] * sh), Math.min(1, c[1] * sh), Math.min(1, c[2] * sh)], n, rand(), 0.45);
+      if (i % 32 === 0) surfSamples.push(W);
+    }
+  }
+
+  // 3 Inner petaloid style arms bridging standards and falls cleanly
+  for (let k = 0; k < 3; k++) {
+    const az = baseAz + (k * TAU) / 3 + Math.PI / 3;
+    const S = petalSurface({
+      L: L * 0.54,
+      W: L * 0.30,
+      az,
+      r0: 0.03,
+      wp1: 0.62,
+      wp2: 0.54,
+      phi0: 0.68,
+      a1: 0.34,
+      a2: 0.20,
+      tw: 0,
+      bend: 0,
+      k: -0.18,
+      ruf: 0.08,
+      fr: 12,
+      ph: 0,
+      keel: 0.02
+    });
+    const nPts = Math.round(1450 * detail);
+    for (let i = 0; i < nPts; i++) {
+      const u = Math.pow(rand(), 0.85);
+      const v = rnd(-1, 1);
+      const W = fr.pt(S.pos(u, v));
+      const c = mix3(pal.mid, pal.main, smooth(0.2, 0.9, u));
+      const sh = rnd(0.82, 1.12);
+      put(PTS, W, [Math.min(1, c[0] * sh), Math.min(1, c[1] * sh), Math.min(1, c[2] * sh)], fr.dir([0, 0, 1]), rand(), 0.52);
+    }
+  }
+
+  // 3 Arching ruffled "fall" petals with glowing golden-amber fuzzy beards
+  for (let k = 0; k < 3; k++) {
+    const az = baseAz + (k * TAU) / 3 + Math.PI / 3;
+    const S = petalSurface({
+      L: L * 0.98,
+      W: L * 0.68,
+      az,
+      r0: 0.06,
+      wp1: 0.60,
+      wp2: 0.44,
+      phi0: 0.90,
+      a1: 0.56,
+      a2: 0.58,
+      tw: 0,
+      bend: 0,
+      k: -0.22,
+      ruf: 0.20,
+      fr: 18,
+      ph: rnd(0, TAU),
+      keel: -0.05
+    });
+    const nPts = Math.round(4400 * detail);
+    for (let i = 0; i < nPts; i++) {
+      const u = Math.pow(rand(), 0.84);
+      const v = rnd(-1, 1);
+      const P = S.pos(u, v);
+      const e = 0.004;
+      const Pu = S.pos(u + e, v);
+      const Pv = S.pos(u, v + e);
+      let nl = norm(cross([Pu[0] - P[0], Pu[1] - P[1], Pu[2] - P[2]], [Pv[0] - P[0], Pv[1] - P[1], Pv[2] - P[2]]));
+      let n = fr.dir(nl);
+      if (n[2] < 0) n = [-n[0], -n[1], -n[2]];
+      const W = fr.pt(P);
+
+      const signal = Math.exp(-Math.pow(v * 3.6, 2)) * smooth(0.10, 0.34, u) * (1.0 - smooth(0.40, 0.60, u));
+      let c = mix3(pal.heart, pal.main, smooth(0.15, 0.72, u));
+      c = mix3(c, pal.rim, signal * 0.95);
+      const diff = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
+      const sh = (0.44 + 0.74 * diff) * (0.86 + 0.26 * rand());
+      put(PTS, W, [Math.min(1, c[0] * sh), Math.min(1, c[1] * sh), Math.min(1, c[2] * sh)], n, rand(), 0.44);
+      if (i % 34 === 0) surfSamples.push(W);
+    }
+
+    // Golden fuzzy beard hairs along the throat of each fall
+    const nBeard = Math.round(140 * detail);
+    for (let i = 0; i < nBeard; i++) {
+      const u = rnd(0.10, 0.46);
+      const v = rnd(-0.14, 0.14);
+      const P = S.pos(u, v);
+      const W = fr.pt([P[0], P[1], P[2] + 0.016 * L]);
+      put(PTS, W, pal.rim, fr.dir([0, 0, 1]), rand(), 0.95);
+      const V = fr.dir([rnd(-0.2, 0.2), rnd(-0.2, 0.2), 1]).map((x) => x * L * 0.06);
+      const seed = rand();
+      put(HAIR, W, pal.rim, V, seed, 0);
+      put(HAIR, W, [1.0, 0.95, 0.65], V, seed, 1);
+    }
+  }
+}
+
+export function buildIrisScene(colorCfg) {
+  const root = [0.02, -2.55, -0.22];
+  const blooms = [
+    { c: [-0.04, 0.44, 0.26], a: [-0.04, 0.40, 0.92], L: 1.06 },
+    { c: [-0.64, -0.02, 0.14], a: [-0.38, 0.46, 0.80], L: 0.88 },
+    { c: [0.64, 0.04, 0.12], a: [0.36, 0.44, 0.82], L: 0.88 }
+  ];
+  for (const b of blooms) {
+    addStem(b.c, [b.c[0] * 0.4, -1.0, 0.02], root, 0.026, 2500, [0.12, 0.28, 0.12], [0.28, 0.48, 0.22]);
+    addIris(b.c, b.a, b.L, colorCfg);
+  }
+  addLeaf([-0.28, -1.55, 0.04], [-0.36, 0.72, 0.59], 0.18, 1.35, 0.21, [0.08, 0.26, 0.09], [0.22, 0.46, 0.16], 3000);
+  addLeaf([0.30, -1.52, 0.02], [0.38, 0.70, 0.60], -0.20, 1.28, 0.20, [0.08, 0.26, 0.09], [0.22, 0.46, 0.16], 3000);
+  addConnections(4200, [0.96, 0.94, 1.0]);
+}
+

@@ -3,7 +3,8 @@
 
 import { clamp, seedRng, clearBuffers } from './math.js';
 import {
-  SPECIES_CATALOG, RIBBON_PALETTES, WRAPPER_PALETTES, NOTE_PALETTES, getSpeciesMeta
+  SPECIES_CATALOG, RIBBON_PALETTES, WRAPPER_PALETTES, NOTE_PALETTES,
+  BG_SOLIDS, BG_GRADIENTS, hexLuminance, getSpeciesMeta
 } from './colors.js';
 import { BotanicalRenderer } from './renderer.js';
 import {
@@ -12,7 +13,8 @@ import {
 } from './species/classic.js';
 import {
   buildPeonyScene, buildOrchidScene, buildTulipScene,
-  buildDahliaScene, buildSakuraScene, buildBabysBreathScene
+  buildDahliaScene, buildSakuraScene, buildBabysBreathScene,
+  buildCallaScene, buildLotusScene, buildBluebellScene, buildIrisScene
 } from './species/exotic.js';
 import { buildCustomBouquetScene, BOUQUET_PRESETS } from './bouquet.js';
 
@@ -28,7 +30,11 @@ const SPECIES_BUILDERS = {
   hydrangea: { camW: 7.2, camY: 0.26, spanY: 2.65, spanX: 2.45, build: buildHydrangeaScene },
   lavender: { camW: 7.4, camY: 0.26, spanY: 2.75, spanX: 2.45, build: buildLavenderScene },
   sakura: { camW: 7.4, camY: 0.26, spanY: 2.75, spanX: 2.55, build: buildSakuraScene },
-  babysbreath: { camW: 7.4, camY: 0.26, spanY: 2.75, spanX: 2.55, build: buildBabysBreathScene }
+  babysbreath: { camW: 7.4, camY: 0.26, spanY: 2.75, spanX: 2.55, build: buildBabysBreathScene },
+  calla: { camW: 7.4, camY: 0.26, spanY: 2.75, spanX: 2.5, build: buildCallaScene },
+  lotus: { camW: 7.4, camY: 0.26, spanY: 2.75, spanX: 2.5, build: buildLotusScene },
+  bluebell: { camW: 7.4, camY: 0.26, spanY: 2.75, spanX: 2.5, build: buildBluebellScene },
+  iris: { camW: 7.4, camY: 0.26, spanY: 2.75, spanX: 2.5, build: buildIrisScene }
 };
 
 const BOUQUET_META = {
@@ -50,6 +56,7 @@ function isCompactViewport() {
 // Studio State
 const state = {
   mode: 'specimen', // 'specimen' | 'bouquet'
+  sharedViewer: false, // True when opened via a shared #s= link: shows only flower, BG & zoom/rotate rail
   qualityMode: isPhoneLike ? 'performance' : 'looks', // 'performance' | 'looks'
   currentSpecies: 'lily',
   breeze: 1.0,
@@ -71,10 +78,18 @@ const state = {
     wrapperColor: WRAPPER_PALETTES[0].hex,
     noteText: '',
     noteColor: NOTE_PALETTES[0].hex,
-    noteInk: NOTE_PALETTES[0].ink
+    noteInk: NOTE_PALETTES[0].ink,
+    bgMode: 'default', // 'default' | 'solid' | 'gradient'
+    bgColor: '#0b1220',
+    bgGradA: '#04060c',
+    bgGradB: '#16223b'
   },
-  lastNoteAnchor: [0.18, -1.15, 0.40]
+  lastNoteAnchor: [0.06, -1.12, 0.48]
 };
+
+function isValidHex(str) {
+  return typeof str === 'string' && /^#[0-9a-f]{6}$/i.test(str);
+}
 
 // ============================================================================
 // SHAREABLE LINK SERIALIZATION (#s=...)
@@ -91,24 +106,34 @@ function encodeStateToHash() {
     }
   }
 
-  const payload =
-    state.mode === 'bouquet'
-      ? {
-          m: 'b',
-          f: state.bouquet.flowers,
-          g: [state.bouquet.ferns, state.bouquet.eucalyptus, state.bouquet.leaves],
-          wm: state.bouquet.wrapMode === 'wrapper' ? 'w' : 'r',
-          rc: state.bouquet.ribbonColor,
-          wc: state.bouquet.wrapperColor,
-          nt: state.bouquet.noteText,
-          nc: NOTE_PALETTES.findIndex((p) => p.hex.toLowerCase() === state.bouquet.noteColor.toLowerCase()),
-          c: activeColors
-        }
-      : {
-          m: 's',
-          sp: state.currentSpecies,
-          c: activeColors
-        };
+  let payload;
+  if (state.mode === 'bouquet') {
+    payload = {
+      m: 'b',
+      f: state.bouquet.flowers,
+      g: [state.bouquet.ferns, state.bouquet.eucalyptus, state.bouquet.leaves],
+      wm: state.bouquet.wrapMode === 'wrapper' ? 'w' : 'r',
+      rc: state.bouquet.ribbonColor,
+      wc: state.bouquet.wrapperColor,
+      nt: state.bouquet.noteText,
+      nc: NOTE_PALETTES.findIndex((p) => p.hex.toLowerCase() === state.bouquet.noteColor.toLowerCase()),
+      c: activeColors
+    };
+    if (state.bouquet.bgMode === 'solid') {
+      payload.bgm = 's';
+      payload.bgc = state.bouquet.bgColor;
+    } else if (state.bouquet.bgMode === 'gradient') {
+      payload.bgm = 'g';
+      payload.bga = state.bouquet.bgGradA;
+      payload.bgb = state.bouquet.bgGradB;
+    }
+  } else {
+    payload = {
+      m: 's',
+      sp: state.currentSpecies,
+      c: activeColors
+    };
+  }
 
   const json = JSON.stringify(payload);
   const bytes = new TextEncoder().encode(json);
@@ -139,6 +164,8 @@ function hydrateStateFromHash() {
 
     if (payload.m === 'b') {
       state.mode = 'bouquet';
+      state.sharedViewer = true;
+      state.panelOpen = false;
       state.bouquet.preset = null;
       if (payload.f && typeof payload.f === 'object') state.bouquet.flowers = { ...payload.f };
       if (Array.isArray(payload.g)) {
@@ -147,18 +174,29 @@ function hydrateStateFromHash() {
         state.bouquet.leaves = clamp(Number(payload.g[2]) || 0, 0, 6);
       }
       state.bouquet.wrapMode = payload.wm === 'w' ? 'wrapper' : 'ribbon';
-      if (payload.rc) state.bouquet.ribbonColor = payload.rc;
-      if (payload.wc) state.bouquet.wrapperColor = payload.wc;
+      if (isValidHex(payload.rc)) state.bouquet.ribbonColor = payload.rc;
+      if (isValidHex(payload.wc)) state.bouquet.wrapperColor = payload.wc;
       if (typeof payload.nt === 'string') state.bouquet.noteText = payload.nt.slice(0, 120);
       if (typeof payload.nc === 'number' && NOTE_PALETTES[payload.nc]) {
         state.bouquet.noteColor = NOTE_PALETTES[payload.nc].hex;
         state.bouquet.noteInk = NOTE_PALETTES[payload.nc].ink;
+      }
+      if (payload.bgm === 's' && isValidHex(payload.bgc)) {
+        state.bouquet.bgMode = 'solid';
+        state.bouquet.bgColor = payload.bgc;
+      } else if (payload.bgm === 'g' && isValidHex(payload.bga) && isValidHex(payload.bgb)) {
+        state.bouquet.bgMode = 'gradient';
+        state.bouquet.bgGradA = payload.bga;
+        state.bouquet.bgGradB = payload.bgb;
+      } else {
+        state.bouquet.bgMode = 'default';
       }
       return true;
     }
 
     if (payload.m === 's' && payload.sp && SPECIES_BUILDERS[payload.sp]) {
       state.mode = 'specimen';
+      state.sharedViewer = true;
       state.currentSpecies = payload.sp;
       return true;
     }
@@ -263,8 +301,10 @@ function syncStickyNoteOverlay() {
   const showNote = state.mode === 'bouquet' && state.bouquet.wrapMode === 'wrapper';
   renderer.setStickyNote(showNote, {
     anchor: state.lastNoteAnchor,
-    width: 0.52,
-    height: 0.52,
+    width: 0.84,
+    height: 0.84,
+    tiltZ: -0.05,
+    tiltY: 0.06,
     text: state.bouquet.noteText,
     paperHex: state.bouquet.noteColor,
     inkHex: state.bouquet.noteInk
@@ -602,9 +642,91 @@ function renderWrappingSwatches() {
   }
 }
 
+function applyBackground() {
+  if (state.mode !== 'bouquet' || state.bouquet.bgMode === 'default') {
+    document.body.style.background = '#000000';
+    document.body.classList.remove('light-bg');
+    return;
+  }
+  if (state.bouquet.bgMode === 'solid') {
+    document.body.style.background = state.bouquet.bgColor;
+    document.body.classList.toggle('light-bg', hexLuminance(state.bouquet.bgColor) > 0.52);
+    return;
+  }
+  const a = state.bouquet.bgGradA;
+  const b = state.bouquet.bgGradB;
+  document.body.style.background = `linear-gradient(160deg, ${a} 0%, ${b} 100%)`;
+  const avgLum = (hexLuminance(a) + hexLuminance(b)) * 0.5;
+  document.body.classList.toggle('light-bg', avgLum > 0.52);
+}
+
+function syncBackgroundUI() {
+  const mode = state.bouquet.bgMode;
+  document.querySelectorAll('.seg-btn[data-bg-mode]').forEach((btn) => {
+    const active = btn.dataset.bgMode === mode;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-checked', String(active));
+  });
+  document.getElementById('bg-solid-options').hidden = mode !== 'solid';
+  document.getElementById('bg-gradient-options').hidden = mode !== 'gradient';
+  document.getElementById('bg-solid-custom').value = state.bouquet.bgColor;
+  document.getElementById('bg-grad-a').value = state.bouquet.bgGradA;
+  document.getElementById('bg-grad-b').value = state.bouquet.bgGradB;
+  document.getElementById('bg-grad-a-hex').textContent = state.bouquet.bgGradA.toUpperCase();
+  document.getElementById('bg-grad-b-hex').textContent = state.bouquet.bgGradB.toUpperCase();
+  renderBackgroundSwatches();
+}
+
+function renderBackgroundSwatches() {
+  const solidEl = document.getElementById('bg-solid-swatches');
+  solidEl.innerHTML = '';
+  for (const p of BG_SOLIDS) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `dot-swatch${
+      state.bouquet.bgMode === 'solid' && p.hex.toLowerCase() === state.bouquet.bgColor.toLowerCase() ? ' active' : ''
+    }`;
+    b.style.background = p.hex;
+    b.title = p.name;
+    b.addEventListener('click', () => {
+      state.bouquet.bgMode = 'solid';
+      state.bouquet.bgColor = p.hex;
+      syncBackgroundUI();
+      applyBackground();
+    });
+    solidEl.appendChild(b);
+  }
+
+  const gradEl = document.getElementById('bg-grad-swatches');
+  gradEl.innerHTML = '';
+  for (const p of BG_GRADIENTS) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    const match =
+      state.bouquet.bgMode === 'gradient' &&
+      p.a.toLowerCase() === state.bouquet.bgGradA.toLowerCase() &&
+      p.b.toLowerCase() === state.bouquet.bgGradB.toLowerCase();
+    b.className = `dot-swatch${match ? ' active' : ''}`;
+    b.style.background = `linear-gradient(160deg, ${p.a} 0%, ${p.b} 100%)`;
+    b.title = p.name;
+    b.addEventListener('click', () => {
+      state.bouquet.bgMode = 'gradient';
+      state.bouquet.bgGradA = p.a;
+      state.bouquet.bgGradB = p.b;
+      syncBackgroundUI();
+      applyBackground();
+    });
+    gradEl.appendChild(b);
+  }
+}
+
 function applyModeLayout() {
   const isBouquet = state.mode === 'bouquet';
+  const isShared = state.sharedViewer;
   const compact = isCompactViewport();
+
+  document.body.classList.toggle('is-shared-viewer', isShared);
+
   document.querySelectorAll('.mode-btn').forEach((btn) => {
     const active = btn.dataset.mode === state.mode;
     btn.classList.toggle('active', active);
@@ -613,11 +735,13 @@ function applyModeLayout() {
   panelSpecimen.hidden = isBouquet;
   panelBouquet.hidden = !isBouquet;
 
-  const sheetOpen = compact
-    ? isBouquet
-      ? state.panelOpen
-      : state.specimenMobileSheetOpen
-    : !isBouquet || state.panelOpen;
+  const sheetOpen = isShared
+    ? false
+    : compact
+      ? isBouquet
+        ? state.panelOpen
+        : state.specimenMobileSheetOpen
+      : !isBouquet || state.panelOpen;
 
   studioPanel.style.transform = '';
   studioPanel.style.transition = '';
@@ -628,30 +752,32 @@ function applyModeLayout() {
     handleTitle.textContent = isBouquet ? 'Custom Bouquet' : 'Flower Options';
   }
 
-  specimenDock.classList.toggle('is-hidden', isBouquet || (compact && sheetOpen));
-  document.getElementById('mobile-bouquet-bar').classList.toggle('is-hidden', !isBouquet || sheetOpen);
+  specimenDock.classList.toggle('is-hidden', isShared || isBouquet || (compact && sheetOpen));
+  document.getElementById('mobile-bouquet-bar').classList.toggle('is-hidden', isShared || !isBouquet || sheetOpen);
 
-  // Only show Share Link & Customize buttons in Bouquet mode
-  document.getElementById('btn-share-link').hidden = !isBouquet;
+  document.getElementById('btn-share-link').hidden = isShared || !isBouquet;
   const toggleBtn = document.getElementById('btn-toggle-panel');
-  toggleBtn.hidden = !isBouquet;
+  toggleBtn.hidden = isShared || !isBouquet;
   toggleBtn.setAttribute('aria-expanded', String(state.panelOpen));
-  toggleBtn.textContent = compact ? (state.panelOpen ? 'Hide' : 'Edit') : 'Customize';
+  toggleBtn.textContent = state.panelOpen ? 'Hide' : 'Customize';
 }
 
 function setStudioMode(mode) {
   if (state.mode === mode) return;
   state.mode = mode;
+  state.sharedViewer = false;
   if (isCompactViewport()) {
     state.specimenMobileSheetOpen = false;
     if (mode === 'bouquet') state.panelOpen = false;
   }
   applyModeLayout();
+  applyBackground();
 
   if (mode === 'bouquet') {
     syncBouquetFlowerList();
     syncBouquetGreeneryList();
     syncWrapModeUI();
+    syncBackgroundUI();
   }
   rebuildCurrentGeometry(true, mode === 'bouquet' ? 1.0 : -1.0);
 }
@@ -813,6 +939,37 @@ document.getElementById('wrapper-custom-color').addEventListener('input', (e) =>
   if (state.mode === 'bouquet' && state.bouquet.wrapMode === 'wrapper') rebuildCurrentGeometry(false);
 });
 
+document.querySelectorAll('.seg-btn[data-bg-mode]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const mode = btn.dataset.bgMode;
+    if (state.bouquet.bgMode === mode) return;
+    state.bouquet.bgMode = mode;
+    syncBackgroundUI();
+    applyBackground();
+  });
+});
+
+document.getElementById('bg-solid-custom').addEventListener('input', (e) => {
+  state.bouquet.bgMode = 'solid';
+  state.bouquet.bgColor = e.target.value;
+  syncBackgroundUI();
+  applyBackground();
+});
+
+document.getElementById('bg-grad-a').addEventListener('input', (e) => {
+  state.bouquet.bgMode = 'gradient';
+  state.bouquet.bgGradA = e.target.value;
+  syncBackgroundUI();
+  applyBackground();
+});
+
+document.getElementById('bg-grad-b').addEventListener('input', (e) => {
+  state.bouquet.bgMode = 'gradient';
+  state.bouquet.bgGradB = e.target.value;
+  syncBackgroundUI();
+  applyBackground();
+});
+
 const noteTextarea = document.getElementById('sticky-note-text');
 const noteCharCount = document.getElementById('note-char-count');
 noteTextarea.value = state.bouquet.noteText;
@@ -896,10 +1053,37 @@ function togglePause() {
 pauseBtn.addEventListener('click', togglePause);
 
 function downloadPngSnapshot() {
+  const out = document.createElement('canvas');
+  out.width = canvas.width;
+  out.height = canvas.height;
+  const ctx = out.getContext('2d');
+
+  if (state.mode === 'bouquet' && state.bouquet.bgMode === 'solid') {
+    ctx.fillStyle = state.bouquet.bgColor;
+    ctx.fillRect(0, 0, out.width, out.height);
+  } else if (state.mode === 'bouquet' && state.bouquet.bgMode === 'gradient') {
+    const rad = (160 * Math.PI) / 180;
+    const dx = Math.sin(rad);
+    const dy = -Math.cos(rad);
+    const half = (Math.abs(out.width * dx) + Math.abs(out.height * dy)) * 0.5;
+    const cx = out.width * 0.5;
+    const cy = out.height * 0.5;
+    const g = ctx.createLinearGradient(cx - dx * half, cy - dy * half, cx + dx * half, cy + dy * half);
+    g.addColorStop(0, state.bouquet.bgGradA);
+    g.addColorStop(1, state.bouquet.bgGradB);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, out.width, out.height);
+  } else {
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, out.width, out.height);
+  }
+
+  ctx.drawImage(canvas, 0, 0);
+
   const link = document.createElement('a');
   const label = state.mode === 'bouquet' ? 'bouquet' : state.currentSpecies;
   link.download = `botanica-${label}.png`;
-  link.href = canvas.toDataURL('image/png');
+  link.href = out.toDataURL('image/png');
   link.click();
 }
 
@@ -909,6 +1093,11 @@ document.getElementById('mobile-btn-png').addEventListener('click', downloadPngS
 document.getElementById('btn-share-link').addEventListener('click', (e) => copyShareLink(e.currentTarget));
 document.getElementById('btn-panel-share').addEventListener('click', (e) => copyShareLink(e.currentTarget));
 document.getElementById('mobile-btn-share').addEventListener('click', (e) => copyShareLink(e.currentTarget));
+
+document.getElementById('brand-home').addEventListener('click', (e) => {
+  e.preventDefault();
+  resetCameraView();
+});
 
 // ============================================================================
 // CAMERA 360° ORBIT, SIDE ZOOM/ROTATE CONTROLS, PINCH ZOOM & ANIMATION LOOP
@@ -1088,11 +1277,13 @@ addEventListener('keydown', (e) => {
 renderSpeciesBar();
 syncQualityUI();
 applyModeLayout();
+applyBackground();
 syncSpecimenUI();
 syncBouquetFlowerList();
 syncBouquetGreeneryList();
 renderWrappingSwatches();
 syncWrapModeUI();
+syncBackgroundUI();
 executeBuild();
 
 if (document.fonts && document.fonts.ready) {

@@ -38,6 +38,7 @@ body {
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
   user-select: none;
+  transition: background 260ms var(--ease-settle);
 }
 
 canvas#gl {
@@ -102,6 +103,15 @@ canvas#gl:active {
   pointer-events: auto;
 }
 
+body.is-shared-viewer .top-bar,
+body.is-shared-viewer .stage-caption,
+body.is-shared-viewer .studio-panel,
+body.is-shared-viewer .specimen-dock,
+body.is-shared-viewer .mobile-bouquet-bar,
+body.is-shared-viewer .interaction-hint {
+  display: none !important;
+}
+
 .brand {
   font-family: var(--font-display);
   font-size: 22px;
@@ -111,6 +121,15 @@ canvas#gl:active {
   text-decoration: none;
   white-space: nowrap;
   flex-shrink: 0;
+  transition: color 200ms var(--ease-settle);
+}
+
+body.light-bg .brand {
+  color: #161412;
+}
+
+.mode-switch[hidden] {
+  display: none;
 }
 
 .mode-switch {
@@ -404,6 +423,19 @@ canvas#gl:active {
   color: var(--text-muted);
 }
 
+body.light-bg .caption-name {
+  color: rgba(20, 18, 16, 0.92);
+}
+
+body.light-bg .caption-sep,
+body.light-bg .caption-latin {
+  color: rgba(20, 18, 16, 0.56);
+}
+
+body.light-bg .interaction-hint {
+  color: rgba(20, 18, 16, 0.45);
+}
+
 /* Side Studio Panel */
 .studio-panel {
   position: fixed;
@@ -490,6 +522,29 @@ canvas#gl:active {
   padding-top: 12px;
   margin-top: 8px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.btn-solid-half {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: var(--accent-warm);
+  color: #141210;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 9px 10px;
+  border-radius: 9px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 160ms var(--ease-settle);
+}
+
+.btn-solid-half:hover {
+  background: #eec5a1;
+}
+
+.btn-solid-half.is-copied {
+  background: #eec5a1;
 }
 
 .btn-outline-half {
@@ -902,8 +957,9 @@ canvas#gl:active {
   color: var(--text-primary);
 }
 
-/* Segmented Presentation Toggle (Ribbon vs Wrapper) */
-.segmented-two {
+/* Segmented Presentation Toggle (Ribbon vs Wrapper / Default-Solid-Gradient) */
+.segmented-two,
+.segmented-three {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 4px;
@@ -912,6 +968,10 @@ canvas#gl:active {
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 10px;
   margin-bottom: 12px;
+}
+
+.segmented-three {
+  grid-template-columns: repeat(3, 1fr);
 }
 
 .seg-btn {
@@ -1149,7 +1209,8 @@ input:focus-visible {
 
   #btn-pause,
   #btn-snapshot,
-  #btn-share-link {
+  #btn-share-link,
+  #btn-toggle-panel {
     display: none;
   }
 

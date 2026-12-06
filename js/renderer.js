@@ -193,7 +193,8 @@ export class BotanicalRenderer {
     this.onContextLostChange = onContextLostChange;
     this.gl = canvas.getContext('webgl', {
       antialias: true,
-      alpha: false,
+      alpha: true,
+      premultipliedAlpha: false,
       preserveDrawingBuffer: true
     });
 
@@ -259,8 +260,8 @@ export class BotanicalRenderer {
     this.noteBuf = gl.createBuffer();
     this.noteTex = gl.createTexture();
     this.noteCanvas = document.createElement('canvas');
-    this.noteCanvas.width = 512;
-    this.noteCanvas.height = 512;
+    this.noteCanvas.width = 1024;
+    this.noteCanvas.height = 1024;
   }
 
   uploadSceneBuffers() {
@@ -304,11 +305,11 @@ export class BotanicalRenderer {
     const cols = 12;
     const rows = 12;
     const verts = [];
-    const anchor = cfg.anchor || [0.16, -1.16, 0.34];
-    const width = cfg.width || 0.50;
-    const height = cfg.height || 0.50;
-    const tiltZ = cfg.tiltZ ?? -0.11;
-    const tiltY = cfg.tiltY ?? 0.22;
+    const anchor = cfg.anchor || [0.06, -1.12, 0.48];
+    const width = cfg.width || 0.84;
+    const height = cfg.height || 0.84;
+    const tiltZ = cfg.tiltZ ?? -0.05;
+    const tiltY = cfg.tiltY ?? 0.06;
 
     const cz = Math.cos(tiltZ);
     const sz = Math.sin(tiltZ);
@@ -319,8 +320,8 @@ export class BotanicalRenderer {
       const lx = (u - 0.5) * width;
       const ly = (0.5 - v) * height;
       const curlMask = Math.pow(Math.max(0, u - 0.35) / 0.65, 2.0) * Math.pow(Math.max(0, v - 0.35) / 0.65, 2.0);
-      const bow = Math.sin(v * Math.PI) * 0.016;
-      const lz = bow + curlMask * 0.075;
+      const bow = Math.sin(v * Math.PI) * 0.014;
+      const lz = bow + curlMask * 0.065;
 
       const rx = lx * cz - ly * sz;
       const ry = lx * sz + ly * cz;
@@ -382,7 +383,7 @@ export class BotanicalRenderer {
     const bg = cfg.paperHex || '#f8e68d';
     const ink = cfg.inkHex || '#2c251c';
     const rgb = hexToRgb01(bg);
-    const darker = `rgb(${Math.round(rgb[0] * 226)}, ${Math.round(rgb[1] * 226)}, ${Math.round(rgb[2] * 226)})`;
+    const darker = `rgb(${Math.round(rgb[0] * 228)}, ${Math.round(rgb[1] * 228)}, ${Math.round(rgb[2] * 228)})`;
     const lighter = `rgb(${Math.min(255, Math.round(rgb[0] * 255 + 14))}, ${Math.min(255, Math.round(rgb[1] * 255 + 14))}, ${Math.min(255, Math.round(rgb[2] * 255 + 12))})`;
 
     const grad = ctx.createLinearGradient(0, 0, W, H);
@@ -392,64 +393,117 @@ export class BotanicalRenderer {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
 
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.045)';
-    ctx.fillRect(0, 0, W, 62);
+    // Subtle adhesive top band
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.04)';
+    ctx.fillRect(0, 0, W, 110);
 
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.06)';
-    ctx.lineWidth = 1.5;
-    for (let y = 138; y < H - 44; y += 58) {
+    // Subtle ruled stationery lines
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.055)';
+    ctx.lineWidth = 2;
+    for (let y = 210; y < H - 80; y += 98) {
       ctx.beginPath();
-      ctx.moveTo(36, y);
-      ctx.lineTo(W - 36, y);
+      ctx.moveTo(64, y);
+      ctx.lineTo(W - 64, y);
       ctx.stroke();
     }
 
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.12)';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(2, 2, W - 4, H - 4);
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.14)';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(4, 4, W - 8, H - 8);
 
+    // Translucent masking tape strip at top center
     ctx.save();
-    ctx.translate(W * 0.5, 22);
-    ctx.rotate(-0.04);
-    ctx.fillStyle = 'rgba(255, 252, 240, 0.52)';
-    ctx.fillRect(-78, -18, 156, 36);
+    ctx.translate(W * 0.5, 42);
+    ctx.rotate(-0.035);
+    ctx.fillStyle = 'rgba(255, 252, 240, 0.56)';
+    ctx.fillRect(-150, -34, 300, 68);
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.08)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(-78, -18, 156, 36);
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-150, -34, 300, 68);
     ctx.restore();
 
     const rawText = (cfg.text || '').trim();
     const isEmpty = rawText.length === 0;
     const text = isEmpty ? 'Type your message here...' : rawText;
-    ctx.fillStyle = ink;
-    ctx.globalAlpha = isEmpty ? 0.38 : 1.0;
-    ctx.font = '600 46px "Caveat", Georgia, cursive';
-    ctx.textBaseline = 'top';
 
-    const maxW = W - 76;
-    const rawLines = text.split('\n');
-    const lines = [];
-    for (const raw of rawLines) {
-      const words = raw.split(/\s+/);
-      let line = '';
-      for (const word of words) {
-        const test = line ? `${line} ${word}` : word;
-        if (ctx.measureText(test).width > maxW && line) {
-          lines.push(line);
-          line = word;
-        } else {
-          line = test;
+    const padX = 76;
+    const maxW = W - padX * 2;
+    const bodyTop = 148;
+    const bodyBottom = H - 72;
+    const maxH = bodyBottom - bodyTop;
+
+    const wrapLines = (fontPx) => {
+      ctx.font = `600 ${fontPx}px "Caveat", Georgia, cursive`;
+      const paragraphs = text.split(/\r?\n/);
+      const out = [];
+      for (const para of paragraphs) {
+        const words = para.split(/\s+/).filter(Boolean);
+        if (words.length === 0) {
+          out.push('');
+          continue;
         }
+        let line = '';
+        for (const word of words) {
+          const test = line ? `${line} ${word}` : word;
+          if (ctx.measureText(test).width <= maxW) {
+            line = test;
+          } else {
+            if (line) out.push(line);
+            if (ctx.measureText(word).width <= maxW) {
+              line = word;
+            } else {
+              // Break long word cleanly so it never overflows note edges
+              let chunk = '';
+              for (const ch of word) {
+                if (ctx.measureText(chunk + ch).width > maxW && chunk) {
+                  out.push(chunk);
+                  chunk = ch;
+                } else {
+                  chunk += ch;
+                }
+              }
+              line = chunk;
+            }
+          }
+        }
+        if (line) out.push(line);
       }
-      lines.push(line);
+      return out;
+    };
+
+    // Auto-scale text size & line height so any message fits and centers cleanly
+    let chosenPx = 56;
+    let chosenLines = [];
+    for (let px = 114; px >= 38; px -= 4) {
+      const candidate = wrapLines(px);
+      const lineH = Math.round(px * 1.18);
+      if (candidate.length * lineH <= maxH) {
+        chosenPx = px;
+        chosenLines = candidate;
+        break;
+      }
+      chosenPx = px;
+      chosenLines = candidate;
     }
 
-    const startY = 128;
-    const lineH = 58;
-    lines.slice(0, 6).forEach((ln, idx) => {
-      ctx.fillText(ln, 42, startY + idx * lineH);
+    const lineH = Math.round(chosenPx * 1.18);
+    const totalH = chosenLines.length * lineH;
+    const startY = bodyTop + Math.max(0, (maxH - totalH) * 0.5);
+
+    ctx.fillStyle = ink;
+    ctx.globalAlpha = isEmpty ? 0.44 : 1.0;
+    ctx.font = `600 ${chosenPx}px "Caveat", Georgia, cursive`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+
+    chosenLines.forEach((ln, idx) => {
+      const y = startY + idx * lineH;
+      if (y + lineH <= bodyBottom + 12) {
+        ctx.fillText(ln, W * 0.5, y);
+      }
     });
     ctx.globalAlpha = 1.0;
+    ctx.textAlign = 'left';
 
     gl.bindTexture(gl.TEXTURE_2D, this.noteTex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
@@ -483,7 +537,7 @@ export class BotanicalRenderer {
     const psBoost = qualityMode === 'performance' ? 1.25 : 1.0;
 
     gl.depthMask(true);
-    gl.clearColor(0, 0, 0, 1);
+    gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
@@ -517,7 +571,7 @@ export class BotanicalRenderer {
 
     // 2. Blended gossamer background lines, continuous stamen filaments & cilia
     gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
     gl.uniform1f(this.U.uIsPoint, 0.0);
 
