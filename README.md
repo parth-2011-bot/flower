@@ -10,6 +10,3 @@ python3 -m http.server 8000
 
 Then open [http://localhost:8000](http://localhost:8000) in your browser.
 
-## Deploy to GitHub Pages
-
-Push the repository to GitHub (`index.html`, `css/`, and `js/`) and enable **Settings → Pages → Deploy from a branch**. Because all paths are relative (`./css/studio.css`, `./js/app.js`), it runs with zero build tools.
